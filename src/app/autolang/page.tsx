@@ -120,9 +120,43 @@ function parseJsonForTable(raw: string): { isJson: boolean; rows: Record<string,
   }
 }
 
+function createConversationId(): string {
+  return `autolang_conv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+}
+
+async function fetchConversationsList(): Promise<ConversationItem[] | null> {
+  try {
+    const res = await fetch('/api/conversations')
+    if (res.ok) {
+      const data: unknown = await res.json()
+      if (typeof data === 'object' && data !== null && 'conversations' in data) {
+        return (data as { conversations: ConversationItem[] }).conversations
+      }
+    }
+  } catch {
+    // Giữ danh sách hiện có nếu mạng gián đoạn
+  }
+  return null
+}
+
+async function fetchTasksList(convId: string): Promise<TaskRecord[] | null> {
+  try {
+    const res = await fetch(`/api/tasks?conversation_id=${encodeURIComponent(convId)}`)
+    if (res.ok) {
+      const data: unknown = await res.json()
+      if (typeof data === 'object' && data !== null && 'tasks' in data) {
+        return (data as { tasks: TaskRecord[] }).tasks
+      }
+    }
+  } catch {
+    // Bỏ qua lỗi kết nối
+  }
+  return null
+}
+
 export default function AutoLangPage() {
   const [currentConversationId, setCurrentConversationId] = useState<string>(() =>
-    `autolang_conv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    createConversationId()
   )
   const [conversations, setConversations] = useState<ConversationItem[]>([])
   const [tasks, setTasks] = useState<TaskRecord[]>([])
@@ -143,14 +177,18 @@ export default function AutoLangPage() {
   const taskListRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const cached = loadStoredAccount()
-    if (cached) {
-      setAccount(cached)
-      setAuthLoading(false)
-    }
-
     const controller = new AbortController()
     async function syncAccount(): Promise<void> {
+      const cached = loadStoredAccount()
+      if (cached) {
+        await Promise.resolve()
+        if (controller.signal.aborted) {
+          return
+        }
+        setAccount(cached)
+        setAuthLoading(false)
+      }
+
       try {
         const response = await fetch('/api/auth/me', { signal: controller.signal })
         if (response.status === 401) {
@@ -214,42 +252,46 @@ export default function AutoLangPage() {
 
   // Nạp danh sách cuộc hội thoại
   const loadConversations = async (): Promise<void> => {
-    try {
-      const res = await fetch('/api/conversations')
-      if (res.ok) {
-        const data: unknown = await res.json()
-        if (typeof data === 'object' && data !== null && 'conversations' in data) {
-          const list = (data as { conversations: ConversationItem[] }).conversations
-          setConversations(list)
-        }
-      }
-    } catch {
-      // Giữ danh sách hiện có nếu mạng gián đoạn
+    const list = await fetchConversationsList()
+    if (list) {
+      setConversations(list)
     }
   }
 
   useEffect(() => {
-    void loadConversations()
+    let cancelled = false
+    async function initConversations(): Promise<void> {
+      const list = await fetchConversationsList()
+      if (!cancelled && list) {
+        setConversations(list)
+      }
+    }
+    void initConversations()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // Nạp danh sách tác vụ của cuộc hội thoại hiện tại
   const loadTasks = async (convId: string): Promise<void> => {
-    try {
-      const res = await fetch(`/api/tasks?conversation_id=${encodeURIComponent(convId)}`)
-      if (res.ok) {
-        const data: unknown = await res.json()
-        if (typeof data === 'object' && data !== null && 'tasks' in data) {
-          const list = (data as { tasks: TaskRecord[] }).tasks
-          setTasks(list)
-        }
-      }
-    } catch {
-      // Bỏ qua lỗi kết nối
+    const list = await fetchTasksList(convId)
+    if (list) {
+      setTasks(list)
     }
   }
 
   useEffect(() => {
-    void loadTasks(currentConversationId)
+    let cancelled = false
+    async function initTasks(): Promise<void> {
+      const list = await fetchTasksList(currentConversationId)
+      if (!cancelled && list) {
+        setTasks(list)
+      }
+    }
+    void initTasks()
+    return () => {
+      cancelled = true
+    }
   }, [currentConversationId])
 
   // Tự động cuộn xuống đáy khi có tác vụ mới
@@ -278,7 +320,7 @@ export default function AutoLangPage() {
   }, [tasks, currentConversationId])
 
   const startNewConversation = (): void => {
-    const newId = `autolang_conv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    const newId = createConversationId()
     setCurrentConversationId(newId)
     setTasks([])
     setDraft('')

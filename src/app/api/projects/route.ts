@@ -3,7 +3,7 @@ import { NextRequest } from "next/server"
 
 export const runtime = "nodejs"
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   return proxyRequest("/api/projects", { method: "GET" })
 }
 

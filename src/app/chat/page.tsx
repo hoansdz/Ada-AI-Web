@@ -124,9 +124,13 @@ function createMessage(role: MessageRole, content: string): ChatMessage {
   }
 }
 
+function createConversationId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 export default function ChatPage() {
   const [currentConversationId, setCurrentConversationId] = useState<string>(() =>
-    `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    createConversationId()
   )
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -162,19 +166,31 @@ export default function ChatPage() {
   }, [])
 
   useEffect(() => {
-    setConversations(loadStoredConversations())
+    let cancelled = false
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        setConversations(loadStoredConversations())
+      }
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {
-    const cachedAccount = loadStoredAccount()
-    if (cachedAccount) {
-      setAccount(cachedAccount)
-      setAuthLoading(false)
-    }
-
     const controller = new AbortController()
 
     async function loadAccount(): Promise<void> {
+      const cachedAccount = loadStoredAccount()
+      if (cachedAccount) {
+        await Promise.resolve()
+        if (controller.signal.aborted) {
+          return
+        }
+        setAccount(cachedAccount)
+        setAuthLoading(false)
+      }
+
       try {
         const accountResponse = await fetch('/api/auth/me', { signal: controller.signal })
         if (accountResponse.status === 401) {
@@ -260,7 +276,7 @@ export default function ChatPage() {
   }
 
   function startNewChat(): void {
-    const newId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const newId = createConversationId()
     setCurrentConversationId(newId)
     setMessages([])
     setChatError(null)

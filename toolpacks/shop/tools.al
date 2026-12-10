@@ -49,6 +49,7 @@ class Shop {
         return _getProduct(id)
     }
 
+    // status: "new" | "shipping" | "done" | "cancelled"; "all" để lấy mọi đơn
     static fun listOrders(status: String): Array<Order> {
         return _listOrders(status)
     }
@@ -56,28 +57,6 @@ class Shop {
     static fun getOrder(id: String): Order? {
         return _getOrder(id)
     }
-}
-
-class shop {
-    static fun searchProducts(query: String, limit: Int = 10): Array<Product> {
-        return Shop.searchProducts(query, limit)
-    }
-
-    static fun getProduct(id: String): Product? {
-        return Shop.getProduct(id)
-    }
-
-    static fun listOrders(status: String): Array<Order> {
-        return Shop.listOrders(status)
-    }
-
-    static fun getOrder(id: String): Order? {
-        return Shop.getOrder(id)
-    }
-}
-
-fun listOrders(status: String): Array<Order> {
-    return Shop.listOrders(status)
 }
 
 class Shipping {

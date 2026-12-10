@@ -1,8 +1,10 @@
 import { proxyRequest } from '@/lib/api'
-import { DEFAULT_ADMIN_INSTRUCTION, parseAdminSession } from '@/lib/mock-admin'
 import { cookies } from 'next/headers'
 
 export const runtime = 'nodejs'
+
+const DEFAULT_SYSTEM_INSTRUCTION =
+  'Bạn là trợ lý ảo Ada AI, luôn hỗ trợ giải đáp và xử lý công việc một cách chuẩn mực, tận tâm và chuyên nghiệp.'
 
 type ChatMessage = {
   role: 'system' | 'user' | 'assistant'
@@ -141,8 +143,8 @@ export async function POST(request: Request): Promise<Response> {
   const userText = lastUserMessage ? lastUserMessage.content : ''
 
   // 1. Đọc chỉ dẫn hệ thống thực tế từ máy chủ điều phối hoặc cookie
-  let instructions = DEFAULT_ADMIN_INSTRUCTION
-  if (session && !parseAdminSession(session)) {
+  let instructions = DEFAULT_SYSTEM_INSTRUCTION
+  if (session) {
     try {
       const backendAgentResponse = await proxyRequest('/v1/me/agent', {
         headers: { Authorization: `Bearer ${session}` },
@@ -163,13 +165,15 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  if (instructions === DEFAULT_ADMIN_INSTRUCTION) {
-    const rawSavedInstructions = cookieStore.get('ada_admin_instructions')?.value
+  if (instructions === DEFAULT_SYSTEM_INSTRUCTION) {
+    const rawSavedInstructions =
+      cookieStore.get('ada_instructions')?.value ??
+      cookieStore.get('ada_admin_instructions')?.value
     if (rawSavedInstructions) {
       try {
         instructions = decodeURIComponent(rawSavedInstructions)
       } catch {
-        instructions = DEFAULT_ADMIN_INSTRUCTION
+        instructions = DEFAULT_SYSTEM_INSTRUCTION
       }
     }
   }

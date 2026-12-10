@@ -148,130 +148,10 @@ export async function checkAdaaiHealth(customBaseUrl?: string): Promise<{
   }
 }
 
-function extractCodeBlock(text: string): string {
-  const codeBlockMatch = /```(?:autolang|al)?\s*([\s\S]*?)```/i.exec(text)
-  if (codeBlockMatch && codeBlockMatch[1]) {
-    return codeBlockMatch[1].trim()
-  }
-  return text.trim()
-}
-
-function getGroqApiKey(): string | undefined {
-  if (process.env.GROQ_API_KEY) {
-    return process.env.GROQ_API_KEY
-  }
-  try {
-    const envPath = path.join(process.cwd(), ".env.local")
-    if (fs.existsSync(envPath)) {
-      const content = fs.readFileSync(envPath, "utf-8")
-      const match = /^GROQ_API_KEY=(.*)$/m.exec(content)
-      if (match && match[1]) {
-        return match[1].trim()
-      }
-    }
-  } catch {
-    // Bỏ qua nếu không đọc được
-  }
-  return undefined
-}
-
-async function generateWithGroqFallback(
-  reqBody: AdaaiChatRequest,
-  expectedToolsSha256?: string
-): Promise<AdaaiClientResult | null> {
-  const groqApiKey = getGroqApiKey()
-  if (!groqApiKey) {
-    return null
-  }
-
-  const userQuery = reqBody.messages[reqBody.messages.length - 1]?.content ?? ""
-  const toolSource = reqBody.autolang?.tools_source ?? ""
-  const toolLib = reqBody.autolang?.tools_library ?? "tools/shop"
-
-  const systemPrompt = `Bạn là trình biên dịch và sinh mã AutoLang cho tác tử AI.
-Nhiệm vụ: Viết MỘT ĐOẠN MÃ AutoLang hoàn chỉnh để thực hiện yêu cầu của người dùng.
-Cú pháp AutoLang:
-- Khai báo biến: val tên = giá trị hoặc var tên = giá trị
-- Sử dụng thư viện công cụ đã nạp sẵn:
-  Ví dụ với Shop:
-  Shop.listOrders("shipping")
-  Shop.searchProducts("áo")
-  Shop.getOrder("ORD-001")
-  Zalo.sendMessage(customerId, message)
-- Luôn in kết quả ra màn hình bằng println(...) hoặc print(...)
-- Ví dụ:
-  val orders = Shop.listOrders("shipping")
-  println(orders.length())
-- Hoặc in danh sách sản phẩm dạng JSON / chuỗi.
-Khai báo công cụ (${toolLib}):
-${toolSource}
-
-CHỈ TRẢ VỀ DUY NHẤT ĐOẠN MÃ AUTOLANG TRONG KHỐI \`\`\`autolang ... \`\`\`, KHÔNG GIẢI THÍCH THÊM.`
-
-  try {
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${groqApiKey}`,
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-20b",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userQuery },
-        ],
-        temperature: 0.2,
-      }),
-    })
-
-    if (!res.ok) {
-      return null
-    }
-
-    const groqData: unknown = await res.json()
-    if (typeof groqData === "object" && groqData !== null && "choices" in groqData) {
-      const choices = (groqData as { choices?: Array<{ message?: { content?: string } }> }).choices
-      const content = choices?.[0]?.message?.content ?? ""
-      const code = extractCodeBlock(content)
-
-      const completion: AdaaiChatCompletion = {
-        id: `autolang_${Date.now()}`,
-        object: "chat.completion",
-        created: Math.floor(Date.now() / 1000),
-        model: "adaai-autolang",
-        choices: [
-          {
-            message: { role: "assistant", content: code },
-            finish_reason: "stop",
-          },
-        ],
-        autolang: {
-          status: "ok",
-          code,
-          tools_sha256: expectedToolsSha256,
-        },
-      }
-
-      return {
-        kind: "success",
-        http_status: 200,
-        raw_json: groqData,
-        completion,
-      }
-    }
-  } catch {
-    // Thất bại khi gọi Groq fallback
-  }
-
-  return null
-}
-
 export async function requestAdaaiChat(
   reqBody: AdaaiChatRequest,
   customBaseUrl?: string,
-  customTimeoutMs?: number,
-  expectedToolsSha256?: string
+  customTimeoutMs?: number
 ): Promise<AdaaiClientResult> {
   const config = getAppConfig()
   const baseUrl = (customBaseUrl ?? config.adaai_base_url ?? "http://127.0.0.1:8800/v1").replace(/\/+$/, "")
@@ -322,12 +202,6 @@ export async function requestAdaaiChat(
       error_message: errorMsg,
     }
   } catch (err: unknown) {
-    // Khi máy chủ AdaAI chưa bật, thử giải pháp sinh mã dự phòng
-    const fallback = await generateWithGroqFallback(reqBody, expectedToolsSha256)
-    if (fallback) {
-      return fallback
-    }
-
     const msg = err instanceof Error ? err.message : String(err)
     return {
       kind: "unreachable",

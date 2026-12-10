@@ -1,7 +1,7 @@
-import { test, describe } from 'node:test'
-import assert from 'node:assert/strict'
+import { describe, test, expect, beforeAll, afterAll } from 'vitest'
 import { taskStore } from '../src/lib/store'
 import { taskQueue } from '../src/lib/queue'
+import { FAKE_SHIPPING_COUNT_CODE, startFakeAdaaiServer, type FakeAdaaiServer } from './helpers/fake-adaai-server'
 import { runCode } from '../src/lib/runner'
 import { getToolpack } from '../src/lib/toolpacks'
 
@@ -11,8 +11,19 @@ interface AdaChatMessage {
 }
 
 describe('Parallel Engines & History Separation Tests', () => {
+  let fakeAdaai: FakeAdaaiServer | null = null
+
+  beforeAll(async () => {
+    fakeAdaai = await startFakeAdaaiServer(FAKE_SHIPPING_COUNT_CODE)
+    taskQueue.setBaseUrl(fakeAdaai.baseUrl)
+  })
+
+  afterAll(async () => {
+    taskQueue.setBaseUrl(undefined)
+    await fakeAdaai?.close()
+  })
+
   test('Thực thi song song: Trợ lý Ada AI và Trợ lý AutoLang AI chạy đồng thời độc lập', async () => {
-    const adaConversationId = `ada_conv_${Date.now()}`
     const autolangConversationId = `autolang_conv_${Date.now()}`
 
     // Giả lập cuộc trò chuyện của Ada AI
@@ -49,11 +60,11 @@ describe('Parallel Engines & History Separation Tests', () => {
     ])
 
     // Kiểm chứng kết quả của Ada AI
-    assert.strictEqual(adaHistory.length, 2, 'Ada AI phải có đủ 2 tin nhắn hỏi - đáp')
-    assert.ok(adaHistory[1].content.includes('đổi trả miễn phí'), 'Nội dung phản hồi của Ada AI phải chuẩn xác')
+    expect(adaHistory.length, 'Ada AI phải có đủ 2 tin nhắn hỏi - đáp').toBe(2)
+    expect(adaHistory[1].content.includes('đổi trả miễn phí'), 'Nội dung phản hồi của Ada AI phải chuẩn xác').toBe(true)
 
     // Kiểm chứng kết quả của AutoLang AI
-    assert.strictEqual(autolangResult, '4', 'AutoLang AI phải thực thi thành công trả về kết quả 4')
+    expect(autolangResult, 'AutoLang AI phải thực thi thành công trả về kết quả 4').toBe('4')
 
     // Dọn dẹp tác vụ thử nghiệm
     taskStore.deleteConversation(autolangConversationId)
@@ -75,8 +86,8 @@ describe('Parallel Engines & History Separation Tests', () => {
     const foundAutoLang = autolangConversations.find((c) => c.id === autolangConvId)
     const foundAda = autolangConversations.find((c) => c.id === adaConvId)
 
-    assert.ok(foundAutoLang !== undefined, 'Hội thoại AutoLang phải được lưu trữ trong danh mục AutoLang')
-    assert.strictEqual(foundAda, undefined, 'Hội thoại Ada AI không bị lưu nhầm vào danh mục AutoLang')
+    expect(foundAutoLang !== undefined, 'Hội thoại AutoLang phải được lưu trữ trong danh mục AutoLang').toBe(true)
+    expect(foundAda, 'Hội thoại Ada AI không bị lưu nhầm vào danh mục AutoLang').toBeUndefined()
 
     // 3. Dọn dẹp
     taskStore.deleteConversation(autolangConvId)
@@ -84,7 +95,10 @@ describe('Parallel Engines & History Separation Tests', () => {
 
   test('Kiểm tra compiler và native toolpack shop độc lập', async () => {
     const pack = getToolpack('shop')
-    assert.ok(pack !== null)
+    expect(pack).not.toBeNull()
+    if (pack === null) {
+      throw new Error('Toolpack shop phải tồn tại')
+    }
 
     const code = `
       val prods = Shop.searchProducts("bàn phím")
@@ -92,9 +106,9 @@ describe('Parallel Engines & History Separation Tests', () => {
     `
 
     const result = await runCode(code, pack)
-    assert.strictEqual(result.status, 'ok')
-    assert.strictEqual(result.stdout.trim(), '2', 'Số lượng sản phẩm bàn phím tìm thấy phải bằng 2')
-    assert.strictEqual(result.tool_calls.length, 1)
-    assert.strictEqual(result.tool_calls[0].tool, 'shop_search_products')
+    expect(result.status).toBe('ok')
+    expect(result.stdout.trim(), 'Số lượng sản phẩm bàn phím tìm thấy phải bằng 2').toBe('2')
+    expect(result.tool_calls.length).toBe(1)
+    expect(result.tool_calls[0].tool).toBe('shop_search_products')
   })
 })

@@ -6,8 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "test": "tsx --test tests/**/*.test.ts"
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "autolang-compiler": "file:../AutoLangNpm/autolang-compiler-0.0.31.tgz",
@@ -21,7 +21,11 @@
     "@types/node": "^22.20.5",
     "@types/react": "^19",
     "@types/react-dom": "19",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite-tsconfig-paths": "^6.1.1",
+    "vitest": "^5.1.2"
   }
 }

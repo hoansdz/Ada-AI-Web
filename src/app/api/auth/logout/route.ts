@@ -1,5 +1,4 @@
 import { proxyRequest } from '@/lib/api'
-import { parseAdminSession } from '@/lib/mock-admin'
 import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
@@ -7,6 +6,13 @@ export const runtime = 'nodejs'
 function createClearedSessionResponse(): NextResponse {
   const response = NextResponse.json({ ok: true })
   response.cookies.set('ada_session', '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  })
+  response.cookies.set('ada_instructions', '', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -26,10 +32,6 @@ function createClearedSessionResponse(): NextResponse {
 export async function POST(request: NextRequest): Promise<Response> {
   const session = request.cookies.get('ada_session')?.value
   if (!session) {
-    return createClearedSessionResponse()
-  }
-
-  if (parseAdminSession(session)) {
     return createClearedSessionResponse()
   }
 

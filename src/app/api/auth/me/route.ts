@@ -1,8 +1,4 @@
 import { proxyRequest } from '@/lib/api'
-import {
-  DEFAULT_ADMIN_INSTRUCTION,
-  parseAdminSession,
-} from '@/lib/mock-admin'
 import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
@@ -21,29 +17,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     )
   }
 
-  // 1. Kiểm tra nếu là phiên quản trị viên
-  const adminAccount = parseAdminSession(session)
-  if (adminAccount) {
-    return NextResponse.json({
-      authenticated: true,
-      user: adminAccount,
-      agent: {
-        model: 'openai/gpt-oss-20b',
-        system_prompt: DEFAULT_ADMIN_INSTRUCTION,
-        updated_at: new Date().toISOString(),
-      },
-      rate_limit: {
-        requests_per_minute: 60,
-        requests_per_hour: 1000,
-        requests_per_day: 10000,
-        monthly_quota: 100000,
-        used_this_month: 0,
-        remaining_monthly: 100000,
-      },
-    })
-  }
-
-  // 2. Phiên thông thường kết nối với Control Plane
+  // Kết nối với Control Plane
   try {
     const backendResponse = await proxyRequest('/v1/me', {
       headers: { Authorization: `Bearer ${session}` },

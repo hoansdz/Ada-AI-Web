@@ -81,7 +81,7 @@ export class TaskQueue {
     }
 
     const tStartGen = Date.now()
-    const result = await requestAdaaiChat(requestBody, this.customBaseUrl, undefined, pack?.sha256)
+    const result = await requestAdaaiChat(requestBody, this.customBaseUrl)
     const genMs = Date.now() - tStartGen
 
     if (result.kind === "unreachable") {

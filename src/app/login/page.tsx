@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { AdminLoginForm } from './AdminLoginForm'
 
 type LoginPageProps = {
   searchParams: Promise<{ error?: string; next?: string }>
@@ -22,12 +22,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     <div className="login-page-container">
       <div className="login-card-modern">
         <div className="login-card-header">
-          <a className="login-brand-logo" href="/" aria-label="Trang chủ Ada AI">
+          <Link className="login-brand-logo" href="/" aria-label="Trang chủ Ada AI">
             <span className="brand-logo-text">Ada<strong>AI</strong></span>
-          </a>
+          </Link>
           <h1 className="login-title">Đăng nhập tài khoản</h1>
           <p className="login-subtitle">
-            Đăng nhập bằng tài khoản Google hoặc tài khoản Quản trị viên để quản lý trợ lý và đồng bộ dữ liệu.
+            Đăng nhập bằng tài khoản Google để quản lý trợ lý và đồng bộ dữ liệu.
           </p>
         </div>
 
@@ -66,22 +66,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </a>
         </div>
 
-        <div className="login-divider-with-text">
-          <span>hoặc đăng nhập bằng tài khoản quản trị</span>
-        </div>
-
-        <AdminLoginForm redirectTarget={redirectTarget} />
-
         <div className="login-divider-line" />
 
         <div className="login-footer-links">
-          <a className="login-back-link" href="/">
+          <Link className="login-back-link" href="/">
             Quay lại trang chủ
-          </a>
+          </Link>
         </div>
 
         <p className="login-terms-note">
-          Tài khoản và thông tin xác thực quản trị được ghi nhận và bảo vệ an toàn trên hệ thống.
+          Tài khoản và thông tin xác thực được ghi nhận và bảo vệ an toàn trên hệ thống.
         </p>
       </div>
     </div>

@@ -84,14 +84,11 @@ export const shopNatives = {
 
   shop_list_orders: (status: unknown): OrderData[] => {
     const data = loadData();
-    let st = String(status ?? "").trim().toLowerCase();
-    if (st === "shipped") {
-      st = "shipping";
-    }
-    if (!st || st === "all") {
+    const st = String(status ?? "");
+    if (st === "all") {
       return data.orders;
     }
-    return data.orders.filter((o) => o.status.toLowerCase() === st);
+    return data.orders.filter((o) => o.status === st);
   },
 
   shop_get_order: (id: unknown): OrderData | null => {

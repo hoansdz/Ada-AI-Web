@@ -1,8 +1,10 @@
 import { proxyRequest } from '@/lib/api'
-import { DEFAULT_ADMIN_INSTRUCTION, parseAdminSession } from '@/lib/mock-admin'
 import { NextRequest, NextResponse } from 'next/server'
 
 export const runtime = 'nodejs'
+
+const DEFAULT_INSTRUCTION =
+  'Bạn là trợ lý ảo Ada AI, luôn hỗ trợ giải đáp và xử lý công việc một cách chuẩn mực, tận tâm và chuyên nghiệp.'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -15,7 +17,7 @@ function getSession(request: NextRequest): string | null {
 export async function GET(request: NextRequest): Promise<Response> {
   const session = getSession(request)
 
-  if (session && !parseAdminSession(session)) {
+  if (session) {
     try {
       const backendResponse = await proxyRequest('/v1/me/agent', {
         headers: { Authorization: `Bearer ${session}` },
@@ -30,7 +32,7 @@ export async function GET(request: NextRequest): Promise<Response> {
               ? payload.instructions
               : typeof payload.system_prompt === 'string'
                 ? payload.system_prompt
-                : DEFAULT_ADMIN_INSTRUCTION
+                : DEFAULT_INSTRUCTION
           return NextResponse.json({ instructions })
         }
       }
@@ -39,13 +41,15 @@ export async function GET(request: NextRequest): Promise<Response> {
     }
   }
 
-  const rawSaved = request.cookies.get('ada_admin_instructions')?.value
-  let instructions = DEFAULT_ADMIN_INSTRUCTION
+  const rawSaved =
+    request.cookies.get('ada_instructions')?.value ??
+    request.cookies.get('ada_admin_instructions')?.value
+  let instructions = DEFAULT_INSTRUCTION
   if (rawSaved) {
     try {
       instructions = decodeURIComponent(rawSaved)
     } catch {
-      instructions = DEFAULT_ADMIN_INSTRUCTION
+      instructions = DEFAULT_INSTRUCTION
     }
   }
 
@@ -76,7 +80,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
     )
   }
 
-  if (session && !parseAdminSession(session)) {
+  if (session) {
     try {
       const backendResponse = await proxyRequest('/v1/me/agent', {
         method: 'PUT',
@@ -87,7 +91,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
 
       if (backendResponse.ok) {
         const response = NextResponse.json({ instructions: payload.instructions })
-        response.cookies.set('ada_admin_instructions', encodeURIComponent(payload.instructions), {
+        response.cookies.set('ada_instructions', encodeURIComponent(payload.instructions), {
           httpOnly: true,
           secure: process.env.NODE_ENV === 'production',
           sameSite: 'lax',
@@ -102,7 +106,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
   }
 
   const response = NextResponse.json({ instructions: payload.instructions })
-  response.cookies.set('ada_admin_instructions', encodeURIComponent(payload.instructions), {
+  response.cookies.set('ada_instructions', encodeURIComponent(payload.instructions), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
